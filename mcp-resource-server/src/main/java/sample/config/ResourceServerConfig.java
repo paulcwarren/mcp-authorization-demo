@@ -15,6 +15,10 @@
  */
 package sample.config;
 
+import org.springframework.http.HttpMethod;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import sample.server.resource.metadata.OAuth2ProtectedResourceMetadataEndpointFilter;
 
 import org.springframework.context.annotation.Bean;
@@ -25,6 +29,10 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
+
+import java.util.List;
+
+import static org.springframework.security.config.Customizer.withDefaults;
 
 /**
  * @author Joe Grandja
@@ -43,17 +51,35 @@ public class ResourceServerConfig {
 		http
 			.authorizeHttpRequests(authorize ->
 				authorize
+					.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 					.requestMatchers("/sse", "/mcp/message").authenticated()
 					.requestMatchers("/messages/**").hasAuthority("SCOPE_message.read")
 			)
 			.oauth2ResourceServer(resourceServer ->
 				resourceServer
-					.jwt(Customizer.withDefaults())
+					.jwt(withDefaults())
 					.authenticationEntryPoint(authenticationEntryPoint)
 			)
+			.cors(withDefaults())
+			.csrf(csrf -> csrf.disable())
 			.addFilterBefore(metadataEndpointFilter, AbstractPreAuthenticatedProcessingFilter.class);
+
 		return http.build();
 	}
 	// @formatter:on
 
+	@Bean
+	public CorsConfigurationSource corsConfigurationSource() {
+		CorsConfiguration config = new CorsConfiguration();
+
+		// adjust for your frontend
+		config.setAllowedOrigins(List.of("http://localhost:6274"));
+		config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+		config.setAllowedHeaders(List.of("Authorization", "Content-Type", "mcp-protocol-version", "Mcp-Protocol-Version"));
+		config.setAllowCredentials(true);
+
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", config);
+		return source;
+	}
 }
